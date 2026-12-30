@@ -11,37 +11,47 @@ if (leadsFromLocalStorage) {
     render(myLeads)
 }
 
-tabBtn.addEventListener("click", function(){    
-    chrome.tabs.query({active: true, currentWindow: true}, function(tabs){
-        myLeads.push(tabs[0].url)
-        localStorage.setItem("myLeads", JSON.stringify(myLeads) )
-        render(myLeads)
+// chrome.tabs only exists when this runs as a browser extension
+if (typeof chrome !== "undefined" && chrome.tabs) {
+    tabBtn.addEventListener("click", function() {
+        chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+            saveLead(tabs[0].url)
+        })
     })
-})
+} else {
+    tabBtn.style.display = "none"
+}
+
+function saveLead(lead) {
+    myLeads.push(lead)
+    localStorage.setItem("myLeads", JSON.stringify(myLeads))
+    render(myLeads)
+}
 
 function render(leads) {
-    let listItems = ""
+    ulEl.textContent = ""
     for (let i = 0; i < leads.length; i++) {
-        listItems += `
-            <li>
-                <a target='_blank' href='${leads[i]}'>
-                    ${leads[i]}
-                </a>
-            </li>
-        `
+        const li = document.createElement("li")
+        const link = document.createElement("a")
+        // links without http(s) would open as a broken relative path
+        link.href = /^https?:\/\//i.test(leads[i]) ? leads[i] : "https://" + leads[i]
+        link.target = "_blank"
+        link.rel = "noopener"
+        link.textContent = leads[i]
+        li.appendChild(link)
+        ulEl.appendChild(li)
     }
-    ulEl.innerHTML = listItems
 }
 
 deleteBtn.addEventListener("dblclick", function() {
-    localStorage.clear()
+    localStorage.removeItem("myLeads")
     myLeads = []
     render(myLeads)
 })
 
 inputBtn.addEventListener("click", function() {
-    myLeads.push(inputEl.value)
+    const value = inputEl.value.trim()
+    if (!value) return
     inputEl.value = ""
-    localStorage.setItem("myLeads", JSON.stringify(myLeads) )
-    render(myLeads)
+    saveLead(value)
 })
